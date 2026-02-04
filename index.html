@@ -1,0 +1,719 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>酒店管理考核系统 Pro Max</title>
+    <style>
+        :root {
+            --primary: #007AFF; --bg: #F2F2F7; --card: #FFFFFF;
+            --text-main: #000000; --text-sub: #8E8E93;
+            --red: #FF3B30; --green: #34C759; --orange: #FF9500;
+            --safe-bottom: env(safe-area-inset-bottom);
+            --gradient-blue: linear-gradient(135deg, #007AFF 0%, #00C6FF 100%);
+        }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", Helvetica, Arial, sans-serif;
+            background-color: var(--bg); margin: 0; padding: 0; color: var(--text-main);
+            -webkit-tap-highlight-color: transparent; height: 100vh; overflow: hidden;
+        }
+        
+        /* 页面容器 */
+        .page {
+            display: none; position: absolute; top: 0; left: 0; right: 0; bottom: 0;
+            overflow-y: auto; padding: 20px; padding-bottom: calc(100px + var(--safe-bottom));
+            background: var(--bg); animation: fadeIn 0.3s ease;
+        }
+        .page.active { display: block; }
+        @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+
+        /* 通用UI */
+        .card { background: var(--card); border-radius: 16px; padding: 20px; margin-bottom: 16px; box-shadow: 0 4px 12px rgba(0,0,0,0.03); }
+        .btn {
+            background: var(--primary); color: white; border: none; padding: 14px;
+            border-radius: 12px; font-size: 16px; font-weight: 600; width: 100%;
+            margin-top: 10px; cursor: pointer; transition: opacity 0.2s; display: flex; align-items: center; justify-content: center;
+        }
+        .btn:active { opacity: 0.8; }
+        .btn-outline { background: transparent; border: 1px solid var(--primary); color: var(--primary); }
+        .btn-danger { background: rgba(255, 59, 48, 0.1); color: var(--red); }
+        .btn-success { background: var(--green); color: white; }
+        .btn-warning { background: rgba(255, 149, 0, 0.1); color: var(--orange); }
+        .btn-small { padding: 8px 16px; font-size: 14px; width: auto; margin: 0; }
+        
+        .input {
+            width: 100%; padding: 14px; border: 1px solid #E5E5EA; border-radius: 12px;
+            font-size: 16px; box-sizing: border-box; background: #fff; margin-bottom: 15px; -webkit-appearance: none;
+        }
+
+        /* 时钟卡片 (新增) */
+        .time-card {
+            background: var(--gradient-blue); color: white;
+            display: flex; justify-content: space-between; align-items: center;
+            border: none;
+        }
+        .time-big { font-size: 32px; font-weight: 800; line-height: 1; letter-spacing: 1px; }
+        .time-date { font-size: 13px; opacity: 0.9; margin-top: 5px; font-weight: 500; }
+        .countdown-box { text-align: right; }
+        .countdown-num { font-size: 28px; font-weight: 800; }
+        .countdown-label { font-size: 12px; opacity: 0.8; }
+
+        /* 错题本卡片 */
+        .mistake-card {
+            background: #FFF5F5; border: 1px solid #FFE0E0; cursor: pointer;
+            display: flex; justify-content: space-between; align-items: center;
+        }
+        .mistake-badge {
+            background: var(--red); color: white; border-radius: 20px; padding: 2px 10px; font-size: 12px; font-weight: bold;
+        }
+        .mistake-row {
+            padding: 15px; border-bottom: 1px solid #eee; display: flex; justify-content: space-between; align-items: center;
+        }
+        .mistake-row:last-child { border-bottom: none; }
+
+        /* 登录页 */
+        .login-container { height: 100%; display: flex; flex-direction: column; justify-content: center; align-items: center; }
+        .code-input-box { text-align: center; font-size: 24px; letter-spacing: 5px; font-weight: bold; }
+
+        /* 首页章节 */
+        .chapter-item {
+            display: flex; justify-content: space-between; align-items: center;
+            padding: 18px; background: white; margin-bottom: 12px; border-radius: 14px; cursor: pointer;
+        }
+        .ch-idx {
+            width: 40px; height: 40px; background: rgba(0,122,255,0.1); color: var(--primary);
+            border-radius: 50%; display: flex; align-items: center; justify-content: center;
+            font-weight: bold; margin-right: 15px; flex-shrink: 0;
+        }
+
+        /* 答题页 */
+        .option {
+            background: #F9F9F9; padding: 16px; border-radius: 12px; margin-bottom: 12px;
+            border: 2px solid transparent; transition: all 0.2s; position: relative; cursor: pointer;
+        }
+        .option.correct { background: #E8F5E9; border-color: var(--green); color: #14532D; }
+        .option.correct::after { content: "✓"; position: absolute; right: 20px; font-weight: bold; }
+        .option.wrong { background: #FFEBEE; border-color: var(--red); color: #7F1D1D; }
+        .option.wrong::after { content: "✕"; position: absolute; right: 20px; font-weight: bold; }
+        .option.should-be { border-color: var(--green); background: #f0fff4; } 
+
+        .analysis-box {
+            display:none; margin-top:20px; background:#f2f7ff; padding:15px;
+            border-radius:12px; color:#004488; font-size:14px; line-height:1.5; border-left: 4px solid var(--primary);
+        }
+
+        .bottom-bar {
+            position: fixed; bottom: 0; left: 0; right: 0; background: rgba(255,255,255,0.95);
+            padding: 12px 15px; border-top: 1px solid rgba(0,0,0,0.1); 
+            display: grid; grid-template-columns: 1fr 1fr 2fr; gap: 10px;
+            z-index: 100; padding-bottom: calc(12px + var(--safe-bottom));
+        }
+
+        /* 答题卡浮层 */
+        .sheet-modal {
+            display:none; position:fixed; top:0; left:0; right:0; bottom:0;
+            background:rgba(0,0,0,0.5); z-index:900; flex-direction:column; justify-content:flex-end;
+        }
+        .sheet-content {
+            background: white; border-radius: 20px 20px 0 0; padding: 20px;
+            max-height: 70vh; overflow-y: auto; animation: slideUp 0.3s;
+        }
+        @keyframes slideUp { from { transform: translateY(100%); } to { transform: translateY(0); } }
+        .sheet-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 15px; margin-top: 20px; }
+        .sheet-item {
+            aspect-ratio: 1; display: flex; align-items: center; justify-content: center;
+            border-radius: 50%; background: #F2F2F7; font-weight: bold; font-size: 14px; color: #666; cursor: pointer;
+        }
+        .sheet-item.done-right { background: var(--green); color: white; }
+        .sheet-item.done-wrong { background: var(--red); color: white; }
+
+        /* 模态框 */
+        .modal-mask {
+            display:none; position:fixed; top:0; left:0; right:0; bottom:0;
+            background:rgba(0,0,0,0.5); z-index:999; align-items:center; justify-content:center; backdrop-filter: blur(5px);
+        }
+        .modal-content {
+            background: white; width: 85%; max-width: 320px; border-radius: 20px;
+            padding: 30px 20px; text-align: center; animation: popIn 0.3s;
+        }
+        @keyframes popIn { from { transform: scale(0.8); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+
+        /* 评分 */
+        .score-num { font-size: 60px; font-weight: 800; color: var(--primary); line-height: 1; margin-bottom: 10px; }
+        .score-comment { font-size: 18px; font-weight: bold; margin-bottom: 20px; color: #333; }
+        .review-badge { background: var(--red); color: white; padding: 4px 12px; border-radius: 100px; font-size: 12px; font-weight: bold; display: inline-block; margin-bottom: 10px; }
+        .readonly-badge { background: var(--orange); color: white; padding: 4px 12px; border-radius: 100px; font-size: 12px; font-weight: bold; display: inline-block; margin-bottom: 10px; }
+        
+        /* 后台 */
+        .tab-group { display: flex; background: #E5E5EA; padding: 4px; border-radius: 12px; margin-bottom: 20px; }
+        .tab { flex: 1; padding: 10px; text-align: center; border-radius: 8px; font-size: 14px; font-weight: 600; color: var(--text-sub); cursor: pointer; }
+        .tab.active { background: white; color: black; box-shadow: 0 2px 4px rgba(0,0,0,0.1); }
+        .code-tag { display: inline-block; background: #E5E5EA; padding: 5px 10px; border-radius: 6px; margin: 5px; font-family: monospace; }
+        .delete-x { color: var(--red); margin-left: 8px; font-weight: bold; cursor: pointer; }
+
+        /* 拖拽区域 */
+        .drop-zone {
+            border: 2px dashed #ccc; border-radius: 12px; padding: 30px; text-align: center;
+            color: #999; margin-bottom: 15px; transition: all 0.2s; cursor: pointer; background: #fafafa;
+        }
+        .drop-zone.hover { border-color: var(--green); background: #f0fff4; color: var(--green); }
+
+        /* 题目列表管理 */
+        .q-manage-item { 
+            display: flex; gap: 10px; padding: 12px; border-bottom: 1px solid #eee; align-items: flex-start;
+        }
+        .q-manage-item:last-child { border-bottom: none; }
+        .q-manage-text { flex: 1; font-size: 14px; word-break: break-all; }
+        .checkbox { width: 20px; height: 20px; margin-top: 2px; }
+    </style>
+</head>
+<body>
+
+<div id="loginPage" class="page active">
+    <div class="login-container">
+        <div class="card" style="width: 80%; max-width: 320px; text-align: center;">
+            <div style="font-size: 40px; margin-bottom: 10px;">🏨</div>
+            <h2 style="margin: 10px 0 5px;">考核系统</h2>
+            <p style="color:var(--text-sub); font-size: 13px; margin-bottom: 25px;">请输入5位邀请码或管理员密码</p>
+            <input type="tel" id="entryCode" class="input code-input-box" maxlength="5" placeholder="• • • • •">
+            <button class="btn" onclick="handleEntry()">进入系统</button>
+            <p id="loginMsg" style="color:var(--red); font-size:12px; margin-top:15px; min-height:18px;"></p>
+        </div>
+    </div>
+</div>
+
+<div id="homePage" class="page">
+    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px;">
+        <h1 style="margin:0; font-size: 24px;">酒店管理</h1>
+        <div id="adminBtn" onclick="showAdminAuth()" style="font-size: 24px; padding: 10px; cursor: pointer;">⚙️</div>
+    </div>
+
+    <div class="card time-card">
+        <div>
+            <div class="time-big" id="clockTime">--:--</div>
+            <div class="time-date" id="clockDate">加载中...</div>
+        </div>
+        <div class="countdown-box">
+            <div class="countdown-label">距离考试</div>
+            <div class="countdown-num"><span id="countdownDay">67</span> <span style="font-size:14px;font-weight:normal">天</span></div>
+        </div>
+    </div>
+
+    <div class="card mistake-card" onclick="openMistakeCenter()">
+        <div style="display:flex; align-items:center; gap:12px;">
+            <div style="font-size:30px;">📕</div>
+            <div>
+                <div style="font-weight:bold; font-size:16px;">错题本</div>
+                <div style="font-size:12px; color:#888;">自动收集做错的题目</div>
+            </div>
+        </div>
+        <div id="homeMistakeCount" class="mistake-badge">0</div>
+    </div>
+
+    <div class="card" style="display: flex; justify-content: space-around; text-align: center;">
+        <div>
+            <div style="font-size: 24px; font-weight: 800; color: var(--primary);" id="totalProgress">0%</div>
+            <div style="font-size: 12px; color: var(--text-sub);">总进度</div>
+        </div>
+        <div>
+            <div style="font-size: 24px; font-weight: 800; color: var(--green);" id="lastScore">--</div>
+            <div style="font-size: 12px; color: var(--text-sub);">上次得分</div>
+        </div>
+    </div>
+
+    <div id="chapterList"></div>
+    <div style="text-align: center; margin-top: 40px;">
+        <button class="btn btn-outline" style="width: auto; padding: 8px 20px; font-size: 14px;" onclick="logout()">退出登录</button>
+    </div>
+</div>
+
+<div id="mistakePage" class="page">
+    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px;">
+        <h2 style="margin:0;">📕 错题合集</h2>
+        <button onclick="showPage('homePage')" style="background:none; border:none; color:var(--primary); font-weight:600;">返回</button>
+    </div>
+    
+    <div class="card" style="text-align:center; padding:30px 20px;">
+        <div style="font-size:40px; margin-bottom:10px;">🛡️</div>
+        <h3 style="margin:0;">攻克错题</h3>
+        <p style="color:#888; font-size:13px; margin:10px 0 20px;">做对一次，自动移出</p>
+        <div style="font-size:24px; font-weight:800; color:var(--red);" id="centerTotalMistakes">0</div>
+        <div style="font-size:12px; color:#999;">当前错题总数</div>
+        <button class="btn btn-danger" onclick="startReviewAll()">🚀 复习所有错题</button>
+    </div>
+
+    <div id="mistakeChapterList" class="card" style="padding:0; overflow:hidden;"></div>
+</div>
+
+<div id="quizPage" class="page">
+    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px;">
+        <span onclick="confirmExit()" style="font-weight:600; font-size: 16px; color: var(--primary);">✕ 退出</span>
+        <div style="display:flex; align-items:center; gap:10px;">
+            <span id="progressText" style="font-size:14px; color:var(--text-sub);">1/50</span>
+            <span onclick="toggleSheet()" style="font-size:20px; cursor:pointer;">🧩</span>
+        </div>
+    </div>
+
+    <div style="text-align: center;" id="reviewHeader"></div>
+    <div id="sourceTag" style="text-align:center; font-size:12px; color:#999; margin-bottom:10px; display:none;"></div>
+
+    <div id="quizCard" class="card" style="min-height: 400px; display:flex; flex-direction: column; justify-content: center;"></div>
+
+    <div class="bottom-bar">
+        <button class="btn btn-warning" id="peekBtn" onclick="peekAnswer()" style="font-size:13px;">👀 偷看答案</button>
+        <button class="btn btn-outline" onclick="prevQ()">上一题</button>
+        <button class="btn" onclick="nextQ()">下一题</button>
+    </div>
+</div>
+
+<div id="answerSheet" class="sheet-modal" onclick="if(event.target===this) toggleSheet()">
+    <div class="sheet-content">
+        <div style="display:flex; justify-content:space-between; align-items:center;">
+            <h3 style="margin:0;">答题卡</h3>
+            <span onclick="toggleSheet()" style="font-size:24px; color:#999;">×</span>
+        </div>
+        <div style="font-size:12px; color:#999; margin-top:5px;">
+            <span style="color:var(--green)">●</span> 正确
+            <span style="color:var(--red); margin-left:10px;">●</span> 错误/偷看
+            <span style="color:#ccc; margin-left:10px;">●</span> 未答
+        </div>
+        <div id="sheetGrid" class="sheet-grid"></div>
+        <button class="btn" style="margin-top:30px;" onclick="finishQuizConfirm()">交卷查看成绩</button>
+    </div>
+</div>
+
+<div id="adminPage" class="page">
+    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:20px;">
+        <h2 style="margin:0;">⚙️ 后台管理</h2>
+        <button onclick="goBackHome()" style="background:none; border:none; color:var(--primary); font-weight:600;">完成</button>
+    </div>
+    
+    <div class="tab-group">
+        <div class="tab active" onclick="switchTab('import', this)">📝 录题</div>
+        <div class="tab" onclick="switchTab('manage', this)">🗑️ 管理</div>
+        <div class="tab" onclick="switchTab('codes', this)">🔑 邀请</div>
+        <div class="tab" onclick="switchTab('data', this)">🚀 发布</div>
+    </div>
+
+    <div id="tab-import">
+        <div class="card">
+            <h3>导入题目</h3>
+            <p style="font-size:12px; color:#666; margin-bottom:10px;">第一步：选择章节</p>
+            <select id="importChSelect" class="input" style="font-weight:bold; margin-bottom:20px;"></select>
+            
+            <p style="font-size:12px; color:#666; margin-bottom:10px;">第二步：拖入文件 或 粘贴文本</p>
+            <div id="dropZone" class="drop-zone" onclick="document.getElementById('fileInput').click()">
+                <div style="font-size:30px;">📂</div>
+                <div style="font-weight:600; margin-top:5px;">拖入 TXT 文件</div>
+                <div style="font-size:12px; margin-top:5px;">或者点击这里上传</div>
+                <input type="file" id="fileInput" accept=".txt" style="display:none" onchange="handleFileSelect(this)">
+            </div>
+
+            <textarea id="importArea" class="input" style="height:150px; font-family: monospace;" placeholder="手动粘贴格式：&#10;1. 题目内容...&#10;A. 选项...&#10;答案：A&#10;解析：..."></textarea>
+            <button class="btn" onclick="parseAndSave()">✅ 智能识别并保存</button>
+        </div>
+    </div>
+
+    <div id="tab-manage" style="display:none;">
+        <div class="card">
+            <h3>题库管理</h3>
+            <div style="display:flex; gap:10px; margin-bottom:15px;">
+                <select id="manageChSelect" class="input" style="margin:0; flex:1;" onchange="renderManageList()"></select>
+                <button class="btn btn-danger" style="margin:0; width:auto; padding:0 20px; font-size:14px;" onclick="deleteSelected()">删除选中</button>
+            </div>
+            <div style="background:#fff; border:1px solid #eee; border-radius:12px; overflow:hidden;">
+                <div style="padding:10px; background:#f9f9f9; border-bottom:1px solid #eee; display:flex; justify-content:space-between; font-size:12px; color:#666;">
+                    <span>共 <span id="manageCount">0</span> 题</span>
+                    <span onclick="selectAll()" style="color:var(--primary); cursor:pointer;">全选 / 反选</span>
+                </div>
+                <div id="manageList" style="max-height:500px; overflow-y:auto;"></div>
+            </div>
+        </div>
+    </div>
+
+    <div id="tab-codes" style="display:none;">
+        <div class="card">
+            <h3>单次生成</h3>
+            <div style="display: flex; gap: 10px; margin-bottom:15px;">
+                <input type="tel" id="newInviteCode" class="input" maxlength="5" placeholder="12345" style="margin-bottom:0; font-weight: bold; text-align: center;">
+                <button class="btn" style="width: 100px; margin-top:0;" onclick="addInviteCode()">添加</button>
+            </div>
+            <hr style="margin:15px 0; border:0; border-top:1px dashed #eee;">
+            <h3>⚡ 批量生成 (一人一码)</h3>
+            <div style="display:flex; gap:10px; margin-bottom:15px;">
+                <button class="btn btn-outline btn-small" onclick="batchGenerate(10)">生成10个</button>
+                <button class="btn btn-outline btn-small" onclick="batchGenerate(50)">生成50个</button>
+            </div>
+            <button class="btn" onclick="copyAllCodes()">📋 一键复制所有邀请码</button>
+        </div>
+        <div class="card">
+            <div style="display:flex; justify-content:space-between; align-items:center;">
+                <h3>有效码列表</h3>
+                <span onclick="renderCodeList()" style="font-size:12px; color:var(--primary);">刷新</span>
+            </div>
+            <div id="codeList" style="min-height: 50px;"></div>
+        </div>
+    </div>
+
+    <div id="tab-data" style="display:none;">
+        <div class="card" style="text-align:center;">
+            <div style="font-size:50px; margin-bottom:10px;">🎁</div>
+            <h3>发布学生专用版</h3>
+            <p style="font-size:13px; color:#666; margin:15px 0; line-height:1.6; text-align:left;">
+                点击下方按钮，生成一个<b>包含所有题目的独立文件</b>。学生点开即可做题，且无法重复使用同一邀请码。
+            </p>
+            <button class="btn btn-success" onclick="exportStudentHtml()">📥 生成发布文件 (发给学生)</button>
+            <hr style="margin:25px 0; border:0; border-top:1px dashed #ddd;">
+            <button class="btn btn-outline" onclick="exportDataRaw()">复制数据JSON</button>
+            <button class="btn btn-danger" onclick="clearAllData()">⚠️ 清空重置</button>
+        </div>
+    </div>
+</div>
+
+<div id="adminAuthModal" class="modal-mask">
+    <div class="modal-content">
+        <h3>管理员验证</h3>
+        <p style="color:#888; margin-bottom:20px;">请输入管理密码 (0922)</p>
+        <input type="tel" id="adminAuthInput" class="input" style="text-align:center; letter-spacing:5px;" maxlength="4">
+        <button class="btn" onclick="verifyAdminAuth()">确认</button>
+        <button class="btn btn-outline" onclick="closeAdminAuth()">取消</button>
+    </div>
+</div>
+
+<div id="resultModal" class="modal-mask">
+    <div class="modal-content">
+        <div id="resultIcon" style="font-size:50px;">🎉</div>
+        <h3 style="margin:10px 0 5px;">本章成绩</h3>
+        <div class="score-num" id="resScore">0</div>
+        <div class="score-comment" id="resComment">评价加载中...</div>
+        
+        <div style="display:flex; flex-direction:column; gap:10px; margin-top:20px;">
+            <button class="btn btn-outline" onclick="startReadOnlyMode()">👀 回顾全卷</button>
+            <button class="btn btn-outline" onclick="closeResult()">返回首页</button>
+        </div>
+    </div>
+</div>
+
+<script>
+// --- 全局配置 ---
+const ADMIN_PWD = "0922"; 
+const CHAPTERS = [
+    "第一章 酒店概述", "第二章 酒店总经理", "第三章 酒店人力资源管理",
+    "第四章 前厅运营与管理", "第五章 客房运营与管理", "第六章 餐饮运营与管理",
+    "第七章 酒店工程管理", "第八章 酒店安全管理", "第九章 酒店宾客关系管理",
+    "第十章 酒店市场营销", "第十一章 酒店经营管理的发展趋势"
+];
+
+const KEY_DB = 'hq_db';
+const KEY_CODES = 'hq_codes';
+const KEY_STATS = 'hq_stats';
+const KEY_USED_CODES = 'hq_used_codes';
+const KEY_MISTAKES = 'hq_mistakes';
+const KEY_TARGET_DATE = 'hq_target_date';
+
+let db = JSON.parse(localStorage.getItem(KEY_DB)) || {};
+let inviteCodes = JSON.parse(localStorage.getItem(KEY_CODES)) || [];
+let userStats = JSON.parse(localStorage.getItem(KEY_STATS)) || {};
+let usedCodes = JSON.parse(localStorage.getItem(KEY_USED_CODES)) || [];
+let mistakes = JSON.parse(localStorage.getItem(KEY_MISTAKES)) || {};
+
+// 状态变量
+let currChId = 1, currQList = [], currIdx = 0;
+let currentSessionAnswers = {}, quizMode = 'normal';
+let isStudentVersion = false;
+let reviewSource = null;
+
+function init() {
+    if(window.__PRELOADED_DB__) {
+        db = window.__PRELOADED_DB__;
+        inviteCodes = window.__PRELOADED_CODES__ || [];
+        isStudentVersion = true;
+        document.getElementById('adminBtn').style.display = 'none';
+    }
+
+    renderCodeList(); renderChapterList(); initAdminSelects(); updateMistakeCount();
+    // 永久登录
+    if (localStorage.getItem('hq_logged_in')) { 
+        showPage('homePage'); updateHomeStats(); startClock();
+    }
+    setupDragDrop();
+}
+
+// 时钟与倒计时
+function startClock() {
+    // 倒计时初始化：如果本地没有，则存入（今天+67天）
+    if (!localStorage.getItem(KEY_TARGET_DATE)) {
+        const target = new Date();
+        target.setDate(target.getDate() + 67);
+        localStorage.setItem(KEY_TARGET_DATE, target.getTime());
+    }
+    
+    setInterval(() => {
+        const now = new Date();
+        // 时钟
+        const hh = String(now.getHours()).padStart(2, '0');
+        const mm = String(now.getMinutes()).padStart(2, '0');
+        const ss = String(now.getSeconds()).padStart(2, '0');
+        document.getElementById('clockTime').innerText = `${hh}:${mm}:${ss}`;
+        
+        // 日期
+        const days = ['日','一','二','三','四','五','六'];
+        document.getElementById('clockDate').innerText = `${now.getMonth()+1}月${now.getDate()}日 星期${days[now.getDay()]}`;
+        
+        // 倒计时
+        const targetTime = parseInt(localStorage.getItem(KEY_TARGET_DATE));
+        const diff = targetTime - now.getTime();
+        const leftDays = Math.ceil(diff / (1000 * 60 * 60 * 24));
+        document.getElementById('countdownDay').innerText = leftDays > 0 ? leftDays : 0;
+    }, 1000);
+}
+
+// 登录
+function handleEntry() {
+    const code = document.getElementById('entryCode').value.trim();
+    const msg = document.getElementById('loginMsg');
+    
+    if (code === ADMIN_PWD) {
+        if(isStudentVersion) { msg.innerText = "❌ 学生版无后台"; return; }
+        localStorage.setItem('hq_logged_in', 'admin');
+        showPage('homePage'); updateHomeStats(); startClock();
+        return;
+    }
+    
+    if (inviteCodes.includes(code)) {
+        if (usedCodes.includes(code)) { msg.innerText = "❌ 此码已在本机使用过"; return; }
+        localStorage.setItem('hq_logged_in', 'user');
+        usedCodes.push(code); localStorage.setItem(KEY_USED_CODES, JSON.stringify(usedCodes));
+        showPage('homePage'); updateHomeStats(); startClock();
+    } else {
+        msg.innerText = "❌ 无效邀请码"; setTimeout(() => msg.innerText = "", 2000);
+    }
+}
+function logout() { localStorage.removeItem('hq_logged_in'); location.reload(); }
+
+function renderChapterList() {
+    const list = document.getElementById('chapterList'); list.innerHTML = '';
+    CHAPTERS.forEach((title, idx) => {
+        const cid = idx + 1;
+        const qCount = (db[cid] || []).length;
+        const done = (userStats[cid] || []).length;
+        list.innerHTML += `<div class="chapter-item" onclick="startQuiz(${cid})"><div style="display:flex; align-items:center;"><div class="ch-idx">${cid}</div><div><div style="font-weight:600;margin-bottom:5px;">${title}</div><div style="font-size:12px;color:#999;">共 ${qCount} 题</div></div></div><div style="color:#ccc;">›</div></div>`;
+    });
+}
+function updateHomeStats() {
+    let totalQ = 0, totalDone = 0;
+    Object.keys(db).forEach(cid => totalQ += db[cid].length);
+    Object.values(userStats).forEach(arr => totalDone += arr.length);
+    document.getElementById('totalProgress').innerText = (totalQ===0?0:Math.round((totalDone/totalQ)*100)) + '%';
+    updateMistakeCount();
+}
+function updateMistakeCount() {
+    const cnt = Object.keys(mistakes).length;
+    document.getElementById('homeMistakeCount').innerText = cnt;
+    document.getElementById('centerTotalMistakes').innerText = cnt;
+}
+
+// 错题中心
+function openMistakeCenter() {
+    showPage('mistakePage');
+    const container = document.getElementById('mistakeChapterList');
+    container.innerHTML = '';
+    let hasMistakes = false;
+    CHAPTERS.forEach((title, idx) => {
+        const cid = idx + 1;
+        let count = 0;
+        Object.keys(mistakes).forEach(key => { if(key.startsWith(cid+'-')) count++; });
+        if (count > 0) {
+            hasMistakes = true;
+            container.innerHTML += `<div class="mistake-row" onclick="startReviewChapter(${cid})"><div><div style="font-weight:bold; font-size:15px;">${title}</div><div style="font-size:12px; color:#red;">待复习: ${count} 题</div></div><div class="btn btn-small btn-outline" style="width:auto; margin:0;">复习此章</div></div>`;
+        }
+    });
+    if (!hasMistakes) container.innerHTML = '<div style="padding:30px; text-align:center; color:#999;">太棒了，暂无错题！</div>';
+}
+function startReviewAll() {
+    const allKeys = Object.keys(mistakes); if(allKeys.length===0) return alert("没有错题！");
+    buildReviewQuiz(allKeys, "全书错题复习");
+}
+function startReviewChapter(cid) {
+    const keys = Object.keys(mistakes).filter(k => k.startsWith(cid+'-'));
+    buildReviewQuiz(keys, CHAPTERS[cid-1] + " 错题");
+}
+function buildReviewQuiz(mistakeKeys, title) {
+    currQList = [];
+    mistakeKeys.forEach(key => {
+        const [cid, idx] = key.split('-').map(Number);
+        if (db[cid] && db[cid][idx]) {
+            let q = db[cid][idx]; q._sourceCid = cid; q._sourceIdx = idx; currQList.push(q);
+        }
+    });
+    quizMode = 'mistake_review'; currIdx = 0; currentSessionAnswers = {};
+    document.getElementById('reviewHeader').innerHTML = `<span class="review-badge">${title}</span>`;
+    document.getElementById('peekBtn').style.display = "flex";
+    showPage('quizPage'); renderQuestion();
+}
+
+// 答题
+function startQuiz(cid) {
+    currChId = cid; currQList = db[cid] || [];
+    if (currQList.length === 0) return alert("暂无题目");
+    quizMode = 'normal'; currentSessionAnswers = {}; currIdx = 0;
+    document.getElementById('reviewHeader').innerHTML = ""; document.getElementById('peekBtn').style.display = "flex";
+    showPage('quizPage'); renderQuestion();
+}
+function renderQuestion() {
+    const q = currQList[currIdx];
+    document.getElementById('progressText').innerText = `${currIdx + 1}/${currQList.length}`;
+    
+    const sourceTag = document.getElementById('sourceTag');
+    if (quizMode === 'mistake_review') {
+        sourceTag.style.display = 'block'; sourceTag.innerText = `来源于：${CHAPTERS[q._sourceCid-1]}`;
+    } else sourceTag.style.display = 'none';
+    
+    let html = `<div style="font-size:18px;font-weight:bold;margin-bottom:20px;line-height:1.5;">${q.title}</div>`;
+    q.opts.forEach((opt, i) => html += `<div class="option" id="opt-${i}" onclick="checkAnswer(${i})"><span style="font-weight:bold;margin-right:10px;">${String.fromCharCode(65+i)}.</span>${opt}</div>`);
+    html += `<div id="analysisBox" class="analysis-box"><strong>💡 解析：</strong><br>${q.desc || '暂无解析'}</div>`;
+    document.getElementById('quizCard').innerHTML = html;
+    
+    if (currentSessionAnswers[currIdx] !== undefined) showAnswerState(currentSessionAnswers[currIdx]);
+    if (quizMode === 'readonly') {
+        document.getElementById(`opt-${q.ans}`).classList.add('should-be');
+        document.getElementById('analysisBox').style.display = 'block';
+        document.getElementById('peekBtn').style.display = 'none';
+    }
+}
+function checkAnswer(idx) {
+    if (currentSessionAnswers[currIdx] !== undefined || quizMode === 'readonly') return;
+    currentSessionAnswers[currIdx] = idx; showAnswerState(idx);
+    const q = currQList[currIdx]; const isRight = (idx === q.ans);
+    
+    if (quizMode === 'normal') {
+        const key = `${currChId}-${currIdx}`;
+        if (isRight) { saveUserStat(currChId, currIdx); if(mistakes[key]) { delete mistakes[key]; localStorage.setItem(KEY_MISTAKES, JSON.stringify(mistakes)); } }
+        else { mistakes[key] = 1; localStorage.setItem(KEY_MISTAKES, JSON.stringify(mistakes)); }
+    } else if (quizMode === 'mistake_review' && isRight) {
+        const key = `${q._sourceCid}-${q._sourceIdx}`;
+        if(mistakes[key]) { delete mistakes[key]; localStorage.setItem(KEY_MISTAKES, JSON.stringify(mistakes)); }
+    }
+}
+function showAnswerState(idx) {
+    document.getElementById('analysisBox').style.display = 'block';
+    const cor = currQList[currIdx].ans;
+    if (idx === -1) document.getElementById(`opt-${cor}`).classList.add('correct');
+    else if (idx === cor) document.getElementById(`opt-${idx}`).classList.add('correct');
+    else { document.getElementById(`opt-${idx}`).classList.add('wrong'); document.getElementById(`opt-${cor}`).classList.add('correct'); }
+}
+function peekAnswer() {
+    if (currentSessionAnswers[currIdx] === undefined && quizMode !== 'readonly' && confirm('偷看记0分？')) {
+        currentSessionAnswers[currIdx] = -1; showAnswerState(-1);
+        if (quizMode === 'normal') { mistakes[`${currChId}-${currIdx}`] = 1; localStorage.setItem(KEY_MISTAKES, JSON.stringify(mistakes)); }
+    }
+}
+function prevQ() { if(currIdx>0){ currIdx--; renderQuestion(); } }
+function nextQ() { if(currIdx<currQList.length-1){ currIdx++; renderQuestion(); } else { toggleSheet(); } }
+
+function finishQuizConfirm() {
+    if(Object.keys(currentSessionAnswers).length < currQList.length && !confirm('有题未做，确定交卷？')) return;
+    document.getElementById('answerSheet').style.display='none'; finishQuiz();
+}
+function finishQuiz() {
+    if(quizMode==='mistake_review') { alert("复习完成！做对的题目已移出。"); goBackHome(); return; }
+    
+    let wrongCount = 0;
+    currQList.forEach((q,i) => {
+        const u = currentSessionAnswers[i];
+        if (u !== q.ans) { wrongCount++; mistakes[`${currChId}-${i}`] = 1; }
+    });
+    localStorage.setItem(KEY_MISTAKES, JSON.stringify(mistakes));
+    
+    const score = Math.round(((currQList.length - wrongCount)/currQList.length)*100);
+    document.getElementById('resScore').innerText = score;
+    let c = "要加油！"; if(score===100) c="你不上广财谁上！"; else if(score>=80) c="你是天才吧！"; else if(score>=60) c="努力再努力！";
+    document.getElementById('resComment').innerText = c;
+    document.getElementById('resComment').style.color = score>=60 ? "#333" : "#FF3B30";
+    document.getElementById('resultModal').style.display = 'flex';
+    document.getElementById('lastScore').innerText = score;
+}
+
+// 辅助
+function toggleSheet() {
+    const s = document.getElementById('answerSheet');
+    if(s.style.display==='flex') s.style.display='none';
+    else {
+        let h=''; currQList.forEach((_,i)=>{
+            const a=currentSessionAnswers[i]; let c='sheet-item';
+            if(i===currIdx) c+=' current';
+            if(a!==undefined) c += (a===currQList[i].ans ? ' done-right' : ' done-wrong');
+            h+=`<div class="${c}" onclick="jumpTo(${i})">${i+1}</div>`;
+        });
+        document.getElementById('sheetGrid').innerHTML=h; s.style.display='flex';
+    }
+}
+function jumpTo(i) { currIdx=i; renderQuestion(); document.getElementById('answerSheet').style.display='none'; }
+function startReadOnlyMode() { quizMode='readonly'; currIdx=0; document.getElementById('resultModal').style.display='none'; renderQuestion(); }
+function saveUserStat(cid, qIdx) { if(!userStats[cid]) userStats[cid]=[]; if(!userStats[cid].includes(qIdx)){ userStats[cid].push(qIdx); localStorage.setItem(KEY_STATS,JSON.stringify(userStats)); } }
+function goBackHome() { showPage('homePage'); updateHomeStats(); document.getElementById('resultModal').style.display='none'; }
+function confirmExit() { if(confirm("退出？进度丢失")) goBackHome(); }
+function closeResult() { document.getElementById('resultModal').style.display='none'; goBackHome(); }
+
+// 管理后台
+function showAdminAuth() { if(isStudentVersion) { alert("此为发布版，无管理权限"); return; } document.getElementById('adminAuthModal').style.display='flex'; }
+function closeAdminAuth() { document.getElementById('adminAuthModal').style.display='none'; }
+function verifyAdminAuth() { if(document.getElementById('adminAuthInput').value===ADMIN_PWD){ closeAdminAuth(); showPage('adminPage'); renderManageList(); } else alert("密码错误"); }
+function switchTab(t, b) { ['import','manage','codes','data'].forEach(id => document.getElementById('tab-'+id).style.display = (id===t?'block':'none')); document.querySelectorAll('.tab').forEach(el=>el.classList.remove('active')); b.classList.add('active'); if(t==='manage') renderManageList(); }
+function batchGenerate(num) {
+    let count = 0; for(let i=0; i<num; i++) { const c = Math.floor(10000+Math.random()*90000).toString(); if(!inviteCodes.includes(c)) { inviteCodes.push(c); count++; } }
+    localStorage.setItem(KEY_CODES, JSON.stringify(inviteCodes)); renderCodeList(); alert(`生成 ${count} 个`);
+}
+function copyAllCodes() { navigator.clipboard.writeText(inviteCodes.join('\n')).then(() => alert("已复制")); }
+function addInviteCode() { const c = document.getElementById('newInviteCode').value.trim(); if(c.length===5 && !inviteCodes.includes(c)) { inviteCodes.push(c); localStorage.setItem(KEY_CODES, JSON.stringify(inviteCodes)); renderCodeList(); document.getElementById('newInviteCode').value=''; } else alert("无效或重复"); }
+function renderCodeList() { document.getElementById('codeList').innerHTML = inviteCodes.length ? inviteCodes.map(c=>`<div class="code-tag">${c}<span class="delete-x" onclick="delCode('${c}')">×</span></div>`).join('') : '<div style="color:#ccc;text-align:center;padding:10px">无</div>'; }
+function delCode(c) { if(confirm('删除?')) { inviteCodes=inviteCodes.filter(x=>x!==c); localStorage.setItem(KEY_CODES, JSON.stringify(inviteCodes)); renderCodeList(); } }
+function setupDragDrop() { const zone = document.getElementById('dropZone'); zone.addEventListener('dragover', (e) => { e.preventDefault(); zone.classList.add('hover'); }); zone.addEventListener('dragleave', () => zone.classList.remove('hover')); zone.addEventListener('drop', (e) => { e.preventDefault(); zone.classList.remove('hover'); if (e.dataTransfer.files.length) handleFile(e.dataTransfer.files[0]); }); }
+function handleFileSelect(input) { if (input.files.length) handleFile(input.files[0]); }
+function handleFile(file) { const reader = new FileReader(); reader.onload = (e) => { document.getElementById('importArea').value = e.target.result; parseAndSave(); }; reader.readAsText(file); }
+function initAdminSelects() { const s1 = document.getElementById('importChSelect'), s2 = document.getElementById('manageChSelect'); CHAPTERS.forEach((t, i) => { const o = new Option(t, i+1); s1.add(o); s2.add(o.cloneNode(true)); }); }
+function parseAndSave() {
+    const txt = document.getElementById('importArea').value, cid = document.getElementById('importChSelect').value;
+    const blocks = txt.split(/\n\s*\d+[\.\s、]/).filter(s=>s.trim());
+    const newQs = [];
+    blocks.forEach(b => {
+        const lines = b.trim().split('\n').map(l=>l.trim()).filter(l=>l);
+        if(lines.length<2) return;
+        const title=lines[0]; let ans=0, desc='', opts=[], isOpts=true;
+        for(let i=1;i<lines.length;i++){
+            const l=lines[i];
+            if(l.match(/^(答案|正确答案)[:：]/)) { isOpts=false; ans=l.split(/[:：]/)[1].trim().toUpperCase().charCodeAt(0)-65; continue; }
+            if(l.match(/^解析[:：]/)) { isOpts=false; desc=l.split(/[:：]/)[1]||l.substring(3); continue; }
+            if(isOpts && l.match(/^[A-D][\.\s、]/i)) opts.push(l.replace(/^[A-D][\.\s、]\s*/i, ''));
+        }
+        if(opts.length>0) newQs.push({title,opts,ans,desc});
+    });
+    if(newQs.length>0) { if(!db[cid]) db[cid]=[]; db[cid]=db[cid].concat(newQs); localStorage.setItem(KEY_DB, JSON.stringify(db)); alert(`导入 ${newQs.length} 题`); document.getElementById('importArea').value=''; renderManageList(); } else alert("无法识别");
+}
+function renderManageList() {
+    const cid = document.getElementById('manageChSelect').value; const list = db[cid] || []; document.getElementById('manageCount').innerText = list.length;
+    let html = ''; list.forEach((q, i) => { html += `<div class="q-manage-item"><input type="checkbox" class="checkbox q-check" data-idx="${i}"><div class="q-manage-text"><b>${i+1}.</b> ${q.title}</div></div>`; });
+    document.getElementById('manageList').innerHTML = html || '<div style="padding:20px;text-align:center;color:#999">本章无题目</div>';
+}
+function selectAll() { const cbs = document.querySelectorAll('.q-check'); const allChecked = Array.from(cbs).every(c => c.checked); cbs.forEach(c => c.checked = !allChecked); }
+function deleteSelected() {
+    const cid = document.getElementById('manageChSelect').value; const cbs = document.querySelectorAll('.q-check:checked');
+    if(cbs.length===0) return alert("未选择"); if(!confirm(`删除 ${cbs.length} 题？`)) return;
+    const indices = Array.from(cbs).map(c => parseInt(c.dataset.idx)).sort((a,b)=>b-a);
+    indices.forEach(idx => db[cid].splice(idx, 1)); localStorage.setItem(KEY_DB, JSON.stringify(db)); renderManageList();
+}
+function exportStudentHtml() {
+    const codesStr = JSON.stringify(inviteCodes), dbStr = JSON.stringify(db);
+    let source = document.documentElement.outerHTML; source = source.replace(/<script id="preload">[\s\S]*?<\/script>/, '');
+    const injection = `<script id="preload">window.__PRELOADED_DB__=${dbStr};window.__PRELOADED_CODES__=${codesStr};<\/script>`;
+    const blob = new Blob([source.replace('</head>', injection + '</head>')], {type: 'text/html'});
+    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = '酒店考核_学生专用版.html'; a.click();
+}
+function exportDataRaw() { document.getElementById('dataExportArea').value = JSON.stringify({db, inviteCodes}); alert("已复制JSON"); }
+function clearAllData() { if(confirm("清空所有？")) { localStorage.clear(); location.reload(); } }
+function showPage(id) { document.querySelectorAll('.page').forEach(p=>p.classList.remove('active')); document.getElementById(id).classList.add('active'); window.scrollTo(0,0); }
+
+init();
+</script>
+</body>
+</html>
